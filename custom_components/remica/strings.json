@@ -1,0 +1,28 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Remica Home",
+        "description": "Enter your Remica Home gateway details.",
+        "data": {
+          "url": "Gateway URL",
+          "home_id": "Home ID",
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "home_id": "Your Remica Home ID (found in the URL when logged in)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the Remica gateway",
+      "invalid_auth": "Invalid username or password",
+      "unknown": "Unexpected error occurred"
+    },
+    "abort": {
+      "already_configured": "Device is already configured"
+    }
+  }
+}
+
