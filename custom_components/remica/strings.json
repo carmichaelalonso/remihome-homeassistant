@@ -23,6 +23,21 @@
     "abort": {
       "already_configured": "Device is already configured"
     }
+  },
+  "entity": {
+    "climate": {
+      "remica_thermostat": {
+        "state_attributes": {
+          "hvac_mode": {
+            "state": {
+              "off": "Off",
+              "heat": "On (Manual)",
+              "auto": "On (Auto)"
+            }
+          }
+        }
+      }
+    }
   }
 }
 

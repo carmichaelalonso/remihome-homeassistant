@@ -107,6 +107,7 @@ class RemicaClimate(CoordinatorEntity, ClimateEntity):
     """
 
     _attr_has_entity_name = True
+    _attr_translation_key = "remica_thermostat"
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT, HVACMode.AUTO]
     _attr_supported_features = (
