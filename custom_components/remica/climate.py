@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.climate import (
@@ -20,6 +21,9 @@ from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
     DataUpdateCoordinator,
 )
+
+# Poll every 30 seconds to catch schedule changes
+SCAN_INTERVAL = timedelta(seconds=30)
 
 from . import DOMAIN, RemicaAPI
 
@@ -67,7 +71,7 @@ class RemicaDataCoordinator(DataUpdateCoordinator):
             hass,
             _LOGGER,
             name=f"{DOMAIN}_{device_id}",
-            update_interval=None,  # We'll update manually when needed
+            update_interval=SCAN_INTERVAL,
         )
         self._api = api
         self._device_id = device_id
