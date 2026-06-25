@@ -12,8 +12,14 @@ A Home Assistant custom integration for [Remica Home](https://www.remihome.es/) 
   - **Off**: System is off
   - **Auto**: Follows Remica's programmed schedule
   - **Heat**: Manual on (heating/cooling is automatic based on season)
-- **Real-time Status**: Shows current temperature, setpoint, and whether the system is actively heating/cooling
-- **Energy Sensors**: Track power consumption and runtime
+- **Fancoil Control**: The fancoil air handler is exposed as its own climate
+  entity with target temperature **and** fan speed (auto/low/medium/high)
+- **Room Sensors**: Battery-powered Zigbee temperature/humidity sensors are
+  exposed as temperature, humidity, and battery sensors
+- **Real-time Status**: Shows current temperature, humidity, setpoint, and whether the system is actively heating/cooling
+- **Energy Sensors**: Estimate power, energy, and runtime from the fancoil's
+  running speed; uses real metered data automatically when the gateway's Energy
+  Management module subscription is active (see note below)
 - **HomeKit Compatible**: Devices can be exposed to Apple HomeKit via Home Assistant's HomeKit bridge
 - **Auto-polling**: Updates every 30 seconds to catch schedule changes
 
@@ -51,8 +57,25 @@ A Home Assistant custom integration for [Remica Home](https://www.remihome.es/) 
 
 ## Supported Devices
 
-- Remica virtual thermostats (model: `thermostat`)
-- Energy monitoring sensors (estimated based on runtime)
+- Remica virtual thermostats (model: `thermostat`) → climate entities
+- Fancoil air handler (model: `sequential`) → climate entity with fan speed
+- Zigbee room sensors (model: `tt001zav20`) → temperature/humidity/battery sensors
+- Energy monitoring sensors (estimated from fancoil runtime, or real metered
+  data when the Energy Management module subscription is active)
+
+## A note on energy tracking
+
+Remica's gateway can report real, metered consumption via its **Energy
+Management module** (`/energyManagement/summary`), but only when that paid
+module subscription is active. If it isn't, the gateway returns *"Energy
+Management module subscription is not active"* and this integration falls back
+to **estimating** energy from the fancoil's running speed.
+
+The estimate is intentionally simple: each fan speed maps to an assumed wattage
+(`FANCOIL_POWER_BY_SPEED` in `sensor.py`) which is integrated over runtime.
+Adjust those values to match your unit's spec plate. For accurate figures,
+either activate the Energy Management module or feed a third-party meter (e.g. a
+clamp on the fancoil circuit) directly into Home Assistant's Energy dashboard.
 
 ## How It Works
 

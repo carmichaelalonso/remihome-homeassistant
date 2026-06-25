@@ -89,35 +89,39 @@ class RemicaAPI:
             data = await response.json()
             return {item["name"]: item["value"] for item in data}
 
-    async def get_device_energy_data(self, device_code: str) -> dict[str, Any] | None:
-        """Get device energy data if available."""
-        # Try different possible endpoints for energy data
-        base = f"{self._url}/{self._home_id}/RemicaHome/devices/{device_code}"
-        endpoints = [
-            f"{base}/energy",
-            f"{base}/consumption",
-            f"{base}/power",
-            f"{base}/statistics",
-        ]
-        
-        for endpoint in endpoints:
-            try:
-                async with self._session.get(
-                    endpoint,
-                    headers={"accept": "application/json;charset=utf8"},
-                ) as response:
-                    if response.status == 200:
-                        data = await response.json()
-                        _LOGGER.debug(f"Found energy data at {endpoint}: {data}")
-                        return data
-                    elif response.status == 401:
-                        await self.authenticate()
-                        return await self.get_device_energy_data(device_code)
-            except Exception as e:
-                _LOGGER.debug(f"Energy endpoint {endpoint} failed: {e}")
-                continue
-        
-        return None
+    async def get_energy_summary(
+        self, summary_type: str = "electricEnergy", period: str = "today"
+    ) -> dict[str, Any] | None:
+        """Get real consumption data from the Energy Management module.
+
+        The gateway exposes /energyManagement/summary only when the Energy
+        Management module subscription is active. When it is not, the gateway
+        returns HTTP 400 ("Energy Management module subscription is not
+        active"). In that case we return None so callers can fall back to an
+        estimate based on runtime.
+        """
+        url = (
+            f"{self._url}/{self._home_id}/RemicaHome/energyManagement/summary"
+        )
+        try:
+            async with self._session.get(
+                url,
+                params={"summaryType": summary_type, "period": period},
+                headers={"accept": "application/json;charset=utf8"},
+            ) as response:
+                if response.status == 401:
+                    await self.authenticate()
+                    return await self.get_energy_summary(summary_type, period)
+                if response.status != 200:
+                    # 400 == subscription not active; anything else is unexpected
+                    _LOGGER.debug(
+                        "Energy summary unavailable (HTTP %s)", response.status
+                    )
+                    return None
+                return await response.json()
+        except Exception as err:  # pylint: disable=broad-except
+            _LOGGER.debug("Energy summary request failed: %s", err)
+            return None
 
     async def set_device_state(self, device_code: str, state: list[dict[str, Any]]) -> None:
         """Set device state."""
@@ -132,7 +136,7 @@ class RemicaAPI:
             if response.status == 401:
                 # Try to re-authenticate
                 await self.authenticate()
-                await self.set_device_state(device_code, state)
+                return await self.set_device_state(device_code, state)
             elif response.status != 200:
                 raise ApiError(f"Failed to set device state: {response.status}")
 
