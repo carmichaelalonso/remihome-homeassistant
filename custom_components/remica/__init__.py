@@ -6,6 +6,7 @@ from typing import Any
 import urllib.parse
 
 import aiohttp
+from yarl import URL
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, CONF_URL, Platform
@@ -84,8 +85,12 @@ class RemicaAPI:
     async def get_device_status(self, device_code: str) -> dict[str, Any]:
         """Get device status."""
         code = urllib.parse.quote(device_code, safe="")
-        async with self._session.get(
+        url = URL(
             f"{self._url}/{self._home_id}/RemicaHome/devices/{code}/status",
+            encoded=True,
+        )
+        async with self._session.get(
+            url,
             headers={"accept": "application/json;charset=utf8"},
         ) as response:
             if response.status == 401:
@@ -132,8 +137,12 @@ class RemicaAPI:
     async def set_device_state(self, device_code: str, state: list[dict[str, Any]]) -> None:
         """Set device state."""
         code = urllib.parse.quote(device_code, safe="")
-        async with self._session.put(
+        url = URL(
             f"{self._url}/{self._home_id}/RemicaHome/devices/{code}/status",
+            encoded=True,
+        )
+        async with self._session.put(
+            url,
             headers={
                 "accept": "application/json;charset=utf8",
                 "content-type": "application/json",
