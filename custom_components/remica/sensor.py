@@ -42,8 +42,17 @@ FANCOIL_POWER_BY_SPEED = {
 }
 FANCOIL_POWER_DEFAULT = 70  # running but speed unknown -> assume medium
 
-# Electricity tariff used for the estimated cost attribute (EUR/kWh).
-ELECTRICITY_RATE_PER_KWH = 0.25
+# Tariff used for the estimated cost attribute (EUR/kWh).
+#
+# Derived from the Remica client-portal invoices (gruporemica.es): a linear fit
+# of total vs metered kWh across the consumption bills gives a marginal rate of
+# ~0.13 EUR/kWh on top of a ~24 EUR/month fixed standing charge.
+#
+# NOTE: Remica meters *thermal* energy (district heating/cooling delivered),
+# which is what this rate prices. The runtime-based estimate in this file
+# approximates the fancoil's own electrical draw - a different, much smaller
+# quantity - so the cost attribute is only a rough indicator, not your bill.
+ELECTRICITY_RATE_PER_KWH = 0.13
 
 
 def _model(device: dict) -> str | None:

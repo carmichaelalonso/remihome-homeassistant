@@ -1,0 +1,176 @@
+# Even-comfort fancoil + zone-valve controller for the Remica Home integration.
+#
+# WHAT IT DOES
+#   Your flat has ONE fancoil but several zone valves. By default the fancoil
+#   regulates off the living room (the coolest room), so warmer rooms - notably
+#   the bedroom, whose zone valve is often shut - never get satisfied. This
+#   package flips that: it finds the WARMEST room above your comfort target,
+#   makes sure that room's valve is OPEN, and drives the fancoil speed to match.
+#   Rooms already cool enough get their valve closed so cooling concentrates
+#   where it's needed, shrinking the room-to-room spread.
+#
+# HOW TO INSTALL
+#   1. In Home Assistant, make sure packages are enabled. In configuration.yaml:
+#        homeassistant:
+#          packages: !include_dir_named packages
+#   2. Copy this file to  <config>/packages/even_comfort.yaml
+#   3. Restart Home Assistant (or reload YAML).
+#   4. Turn ON  input_boolean.even_comfort  when you want it active. It ships
+#      OFF so nothing moves until you opt in.
+#
+# !!! VERIFY ENTITY IDs !!!
+#   The entity_ids below are PREDICTED from the device names. After you update
+#   the integration to v0.2.0 and restart, check Settings -> Devices & Services
+#   -> Entities and correct any that differ (especially the switch.valvula_*).
+
+#############################################
+# Controls you can tweak from the dashboard #
+#############################################
+input_boolean:
+  even_comfort:
+    name: Even-comfort mode
+    icon: mdi:scale-balance
+
+input_number:
+  comfort_target:
+    name: Comfort target
+    min: 18
+    max: 28
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer
+    # The temperature every room should converge toward.
+
+  comfort_deadband:
+    name: Comfort deadband
+    min: 0.2
+    max: 1.5
+    step: 0.1
+    unit_of_measurement: "°C"
+    icon: mdi:arrow-expand-vertical
+    # Hysteresis: how far past target before a valve opens/closes. Prevents
+    # valves and the compressor from flapping at the boundary.
+
+#############################################
+# Helpful read-outs (optional but nice)     #
+#############################################
+template:
+  - sensor:
+      - name: Warmest room temperature
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state: >
+          {% set temps = [
+            states('sensor.sensor_2_temperature') | float(0),
+            states('sensor.temperatura_dorm_2_temperature') | float(0),
+            states('sensor.sensor_1_temperature') | float(0),
+            states('sensor.living_room_sensor_temperature') | float(0)
+          ] %}
+          {{ temps | max }}
+
+      - name: Room temperature spread
+        unit_of_measurement: "°C"
+        state: >
+          {% set temps = [
+            states('sensor.sensor_2_temperature') | float(0),
+            states('sensor.temperatura_dorm_2_temperature') | float(0),
+            states('sensor.sensor_1_temperature') | float(0),
+            states('sensor.living_room_sensor_temperature') | float(0)
+          ] | select('gt', 0) | list %}
+          {{ (temps | max - temps | min) | round(1) if temps | count > 1 else 0 }}
+
+#############################################
+# The controller                            #
+#############################################
+automation:
+  - id: remica_even_comfort
+    alias: Remica - even comfort controller
+    description: >
+      Open/close zone valves and set fancoil speed so every room converges on
+      the comfort target instead of the fancoil tracking only the living room.
+    mode: single
+    trigger:
+      # React when any room sensor moves...
+      - platform: state
+        entity_id:
+          - sensor.sensor_2_temperature                 # Bedroom (Dormitorio 1)
+          - sensor.temperatura_dorm_2_temperature       # Dormitorio 2
+          - sensor.sensor_1_temperature                 # Office
+          - sensor.living_room_sensor_temperature       # Living / Comedor
+          - input_number.comfort_target
+          - input_boolean.even_comfort
+      # ...and as a safety net, re-evaluate every 5 minutes.
+      - platform: time_pattern
+        minutes: "/5"
+    condition:
+      - condition: state
+        entity_id: input_boolean.even_comfort
+        state: "on"
+    variables:
+      target: "{{ states('input_number.comfort_target') | float(24) }}"
+      deadband: "{{ states('input_number.comfort_deadband') | float(0.3) }}"
+      # Each room: which sensor reports it, and which valve feeds it.
+      # The bedroom is listed first because it's the priority problem zone.
+      rooms:
+        - name: Bedroom
+          sensor: sensor.sensor_2_temperature
+          valve: switch.valvula_dormitorio_1
+        - name: Dormitorio 2
+          sensor: sensor.temperatura_dorm_2_temperature
+          valve: switch.valvula_dormitorio_2
+        - name: Comedor
+          sensor: sensor.living_room_sensor_temperature
+          valve: switch.valvula_comedor
+    action:
+      # 1) Open valves for rooms over target, close valves for satisfied rooms.
+      - repeat:
+          for_each: "{{ rooms }}"
+          sequence:
+            - variables:
+                t: "{{ states(repeat.item.sensor) | float(0) }}"
+            - choose:
+                - conditions: "{{ t > target + deadband }}"
+                  sequence:
+                    - service: switch.turn_on
+                      target:
+                        entity_id: "{{ repeat.item.valve }}"
+                - conditions: "{{ t > 0 and t < target - deadband }}"
+                  sequence:
+                    - service: switch.turn_off
+                      target:
+                        entity_id: "{{ repeat.item.valve }}"
+              # In the deadband: leave the valve as-is (hysteresis).
+
+      # 2) Drive the fancoil from the warmest room's overshoot.
+      - variables:
+          temps: "{{ rooms | map(attribute='sensor') | map('states') | map('float', 0) | select('gt', 0) | list }}"
+          warmest: "{{ temps | max }}"
+          overshoot: "{{ warmest - target }}"
+          any_demand: "{{ temps | select('gt', target + deadband) | list | count > 0 }}"
+          speed: >
+            {{ 'high' if overshoot > 2 else 'medium' if overshoot > 1 else 'low' }}
+      - choose:
+          - conditions: "{{ any_demand }}"
+            sequence:
+              - service: climate.set_hvac_mode
+                target:
+                  entity_id: climate.fancoil
+                data:
+                  hvac_mode: heat        # "heat" = manual ON (cools in summer)
+              - service: climate.set_temperature
+                target:
+                  entity_id: climate.fancoil
+                data:
+                  temperature: "{{ target }}"
+              - service: climate.set_fan_mode
+                target:
+                  entity_id: climate.fancoil
+                data:
+                  fan_mode: "{{ speed }}"
+        default:
+          # Every room satisfied -> stop actively cooling.
+          - service: climate.set_hvac_mode
+            target:
+              entity_id: climate.fancoil
+            data:
+              hvac_mode: "off"

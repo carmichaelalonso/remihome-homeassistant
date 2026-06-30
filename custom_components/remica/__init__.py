@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 
 DOMAIN = "remica"
-PLATFORMS: list[Platform] = [Platform.CLIMATE, Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.CLIMATE, Platform.SENSOR, Platform.SWITCH]
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,9 +65,14 @@ class RemicaAPI:
                 raise InvalidAuth("Failed to complete authentication")
 
     async def get_devices(self) -> list[dict[str, Any]]:
-        """Get list of devices."""
+        """Get list of devices.
+
+        includeHidden=true is required to return the zone valves and fancoil
+        relays (model "coil"), which the gateway marks hidden. Platforms filter
+        by model, so the extra entries are ignored where not wanted.
+        """
         async with self._session.get(
-            f"{self._url}/{self._home_id}/RemicaHome/devices",
+            f"{self._url}/{self._home_id}/RemicaHome/devices?includeHidden=true",
             headers={"accept": "application/json;charset=utf8"},
         ) as response:
             if response.status == 401:
