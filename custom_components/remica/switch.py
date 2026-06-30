@@ -53,7 +53,16 @@ async def async_setup_entry(
     switches: list[SwitchEntity] = []
     for device in coils:
         coordinator = RemicaCoilCoordinator(hass, api, device["code"])
-        await coordinator.async_config_entry_first_refresh()
+        try:
+            await coordinator.async_config_entry_first_refresh()
+        except Exception as err:  # pylint: disable=broad-except
+            # Don't let one unreadable coil abort the whole platform.
+            _LOGGER.warning(
+                "Skipping valve %s: initial refresh failed: %s",
+                device.get("name", device["code"]),
+                err,
+            )
+            continue
         switches.append(RemicaValveSwitch(coordinator, device))
 
     async_add_entities(switches, True)

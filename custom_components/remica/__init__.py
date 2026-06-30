@@ -83,8 +83,9 @@ class RemicaAPI:
 
     async def get_device_status(self, device_code: str) -> dict[str, Any]:
         """Get device status."""
+        code = urllib.parse.quote(device_code, safe="")
         async with self._session.get(
-            f"{self._url}/{self._home_id}/RemicaHome/devices/{device_code}/status",
+            f"{self._url}/{self._home_id}/RemicaHome/devices/{code}/status",
             headers={"accept": "application/json;charset=utf8"},
         ) as response:
             if response.status == 401:
@@ -130,8 +131,9 @@ class RemicaAPI:
 
     async def set_device_state(self, device_code: str, state: list[dict[str, Any]]) -> None:
         """Set device state."""
+        code = urllib.parse.quote(device_code, safe="")
         async with self._session.put(
-            f"{self._url}/{self._home_id}/RemicaHome/devices/{device_code}/status",
+            f"{self._url}/{self._home_id}/RemicaHome/devices/{code}/status",
             headers={
                 "accept": "application/json;charset=utf8",
                 "content-type": "application/json",
