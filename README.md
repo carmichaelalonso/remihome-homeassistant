@@ -11,9 +11,11 @@ A Home Assistant custom integration for [Remica Home](https://www.remihome.es/) 
 - **HVAC Modes**:
   - **Off**: System is off
   - **Auto**: Follows Remica's programmed schedule
-  - **Heat**: Manual on (heating/cooling is automatic based on season)
+  - **Heat** or **Cool**: Manual on. Remica's season decides which one is
+    shown: Heat in winter, Cool in summer
 - **Fancoil Control**: The fancoil air handler is exposed as its own climate
-  entity with target temperature **and** fan speed (auto/low/medium/high)
+  entity with fan speed (auto/low/medium/high). Its only control in Remica 2.x
+  is the speed, so "off" is speed 0 and the setpoint is read-only
 - **Room Sensors**: Battery-powered Zigbee temperature/humidity sensors are
   exposed as temperature, humidity, and battery sensors
 - **Real-time Status**: Shows current temperature, humidity, setpoint, and whether the system is actively heating/cooling

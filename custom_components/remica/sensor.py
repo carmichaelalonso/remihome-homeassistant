@@ -207,7 +207,9 @@ class RemicaEnergyCoordinator(DataUpdateCoordinator):
     @staticmethod
     def _estimate_power(device_data: dict) -> float:
         """Estimate the fancoil's current power draw (watts) from its speed."""
-        if device_data.get("state") != "on":
+        # Remica 2.x fancoils have no "state" property; only an explicit "off"
+        # from an older gateway means the unit is off.
+        if device_data.get("state") == "off":
             return 0.0
 
         # `output` reflects the actual running speed; 0/disabled means idle.

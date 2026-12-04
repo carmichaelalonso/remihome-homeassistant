@@ -31,7 +31,8 @@
           "hvac_mode": {
             "state": {
               "off": "Off",
-              "heat": "On (Manual)",
+              "heat": "Heat (Manual)",
+              "cool": "Cool (Manual)",
               "auto": "On (Auto)"
             }
           }
